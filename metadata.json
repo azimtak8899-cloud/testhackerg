@@ -1,0 +1,6 @@
+{
+  "name": "Voxify AI - Text to Speech",
+  "description": "Professional AI-powered text-to-speech studio using Gemini 3.1 TTS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

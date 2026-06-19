@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud_firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net: Deny atomic read/write by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reuseable global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // AudioTrack Entity validations (Anti-Update-Gap and Type Enforcements)
+    function isValidAudioTrack(data) {
+      return data.keys().hasAll(['id', 'userId', 'text', 'voice', 'emotion', 'audio', 'mimeType', 'timestamp'])
+        && data.keys().size() == 8
+        && data.id is string && data.id.size() <= 128
+        && data.userId is string && data.userId == request.auth.uid
+        && data.text is string && data.text.size() <= 6000
+        && data.voice is string && data.voice.size() <= 50
+        && data.emotion is string && data.emotion.size() <= 50
+        && data.audio is string && data.audio.size() <= 10485760
+        && data.mimeType is string && data.mimeType.size() <= 100
+        && data.timestamp == request.time;
+    }
+
+    // audiotracks Collection matching block
+    match /audiotracks/{trackId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if isEmailVerified() 
+        && isValidId(trackId) 
+        && isValidAudioTrack(incoming());
+      
+      // Updates are strictly forbidden for generated audio track documents in this model
+      allow update: if false;
+      
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+  }
+}
